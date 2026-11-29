@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IHSG Pulse — Neonic Minimalist Stock Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">IDX</div>
+        <div>
+          <h1 class="brand-title">IHSG PULSE</h1>
+          <p class="brand-sub">Minimalist Terminal • BEI</p>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input
+          id="searchInput"
+          type="search"
+          class="search-input"
+          placeholder="Cari / tambah emiten BEI (GOTO, ADRO)..."
+          autocomplete="off"
+        />
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="marketBadge" class="pill pill-neutral" title="Jam Bursa BEI: Sen-Jum 09:00-16:00 WIB">PASAR</span>
+        <span id="autoSyncBadge" class="pill pill-neutral" title="Status automasi sinkronisasi">AUTO</span>
+        <button id="apiStatusBtn" class="pill pill-api" title="Lihat detail sumber API publik">
+          <span class="dot"></span>
+          <span id="apiStatusText">Memuat...</span>
+        </button>
+        <button id="refreshBtn" class="btn btn-ghost" title="Perbarui data harga dari API">↻ Sync</button>
+        <button id="themeBtn" class="btn btn-ghost" title="Ganti tema Hitam / Putih">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- SECTION 1: FLOATING NEONIC DIAGRAM STAGE (TOP IHSG) -->
+    <section class="floating-stage" aria-label="Floating Diagram Top IHSG">
+      <div class="hero-grid">
+        <article class="floating-chart-panel">
+          <div class="ihsg-head">
+            <div>
+              <div class="eyebrow">INDEKS GABUNGAN • ^JKSE</div>
+              <div class="ihsg-price-row">
+                <span id="ihsgPrice" class="ihsg-price">—</span>
+                <span id="ihsgChange" class="delta-badge">—</span>
+              </div>
+              <div id="ihsgMeta" class="muted-line">Memuat data indeks...</div>
+            </div>
+
+            <div class="tf-group" id="ihsgTfGroup" role="group" aria-label="Timeframe IHSG">
+              <button class="tf-btn" data-range="5d" data-interval="15m">5D</button>
+              <button class="tf-btn active" data-range="1mo" data-interval="1d">1M</button>
+              <button class="tf-btn" data-range="3mo" data-interval="1d">3M</button>
+              <button class="tf-btn" data-range="6mo" data-interval="1d">6M</button>
+              <button class="tf-btn" data-range="1y" data-interval="1d">1Y</button>
+            </div>
+          </div>
+
+          <div class="chart-box ihsg-chart-box">
+            <canvas id="ihsgChart"></canvas>
+            <div id="ihsgTooltip" class="chart-tooltip hidden"></div>
+          </div>
+
+          <div class="ihsg-stats-strip">
+            <div class="stat-item">
+              <span class="stat-label">Rentang Hari</span>
+              <span id="ihsgDayRange" class="stat-val mono">—</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Rentang 52M</span>
+              <span id="ihsg52Range" class="stat-val mono">—</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Breadth (Top 12)</span>
+              <span id="ihsgBreadth" class="stat-val mono">—</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">RSI(14) / SMA20</span>
+              <span id="ihsgTech" class="stat-val mono">—</span>
+            </div>
+          </div>
+        </article>
+
+        <aside class="floating-side-panel">
+          <div class="card-head">
+            <h2 class="card-title">Arahan IHSG &amp; Penggerak</h2>
+            <span id="ihsgSignalBadge" class="signal-pill signal-hold">—</span>
+          </div>
+
+          <p id="ihsgBrief" class="brief-text">
+            Menganalisis tren indeks dan pergerakan konstituen utama...
+          </p>
+
+          <div class="key-levels-mini">
+            <div class="lvl-box">
+              <span>Support Indeks</span>
+              <strong id="ihsgSupport" class="mono">—</strong>
+            </div>
+            <div class="lvl-box">
+              <span>Resistance Indeks</span>
+              <strong id="ihsgResistance" class="mono">—</strong>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="eyebrow">SEKTOR UTAMA</div>
+          <div id="sectorList" class="sector-list"></div>
+
+          <div class="divider"></div>
+          <div class="eyebrow">SOROTAN CEPAT</div>
+          <div id="moversMini" class="movers-mini"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- AUTOMATED ALERTS STRIP -->
+    <section id="alertsStrip" class="alerts-strip hidden" aria-label="Peringatan Otomatis">
+      <span class="alerts-label">AUTO RADAR</span>
+      <div id="alertsList" class="alerts-list"></div>
+    </section>
+
+    <!-- SECTION 2: TOP SAHAM IHSG -->
+    <section class="card stocks-section" aria-label="Daftar Saham Top IHSG">
+      <div class="section-toolbar">
+        <div>
+          <h2 class="section-title">Top Saham IHSG &amp; Sinyal</h2>
+          <p class="section-sub">Klik emiten untuk detail level kunci, breakdown skor, dan tanya-jawab analisis.</p>
+        </div>
+
+        <div class="toolbar-controls">
+          <select id="signalFilter" class="select-ctrl" aria-label="Filter Arahan">
+            <option value="ALL">Semua Arahan</option>
+            <option value="BUY">Buy / Akumulasi</option>
+            <option value="HOLD">Hold / Netral</option>
+            <option value="WATCH">Watch / Take Profit</option>
+          </select>
+
+          <select id="sortSelect" class="select-ctrl" aria-label="Urutkan Saham">
+            <option value="default">Bobot IHSG</option>
+            <option value="chgDesc">Naik Tertinggi (%)</option>
+            <option value="chgAsc">Turun Terdalam (%)</option>
+            <option value="scoreDesc">Skor Terkuat</option>
+            <option value="priceDesc">Harga Tertinggi</option>
+          </select>
+
+          <div class="view-toggle" role="group" aria-label="Mode Tampilan">
+            <button id="viewTableBtn" class="vt-btn active">Tabel</button>
+            <button id="viewCardsBtn" class="vt-btn">Kartu</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sector-tabs" id="sectorTabs">
+        <button class="tab-btn active" data-sector="ALL">Semua</button>
+        <button class="tab-btn" data-sector="WATCHLIST">★ Watchlist (<span id="wlCount">0</span>)</button>
+        <button class="tab-btn" data-sector="Perbankan">Perbankan</button>
+        <button class="tab-btn" data-sector="Energi & Tambang">Energi &amp; Tambang</button>
+        <button class="tab-btn" data-sector="Infra & Telco">Infra &amp; Telco</button>
+        <button class="tab-btn" data-sector="Konsumer & Industri">Konsumer &amp; Industri</button>
+      </div>
+
+      <div id="tableWrap" class="table-wrap">
+        <table class="stocks-table">
+          <thead>
+            <tr>
+              <th class="col-pin"></th>
+              <th>Emiten</th>
+              <th class="num">Harga (Rp)</th>
+              <th class="num">1D (%)</th>
+              <th>Rentang 52M</th>
+              <th class="num">RSI</th>
+              <th>Arahan</th>
+              <th>Ringkasan Teknikal</th>
+            </tr>
+          </thead>
+          <tbody id="stocksTbody"></tbody>
+        </table>
+      </div>
+
+      <div id="cardsGrid" class="cards-grid hidden"></div>
+    </section>
+  </main>
+
+  <!-- SECTION 3: DETAIL, BREAKDOWN SKOR & TANYA-JAWAB ANALISIS DRAWER -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="detailDrawer" class="detail-drawer hidden" aria-label="Detail Analisis Saham">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-badges">
+          <span id="dSymbol" class="ticker-chip">—</span>
+          <span id="dSector" class="sector-chip">—</span>
+          <span id="dSignal" class="signal-pill">—</span>
+        </div>
+        <h2 id="dName" class="drawer-name">—</h2>
+      </div>
+      <div class="drawer-head-actions">
+        <button id="dPinBtn" class="btn btn-ghost" title="Simpan ke Watchlist">☆</button>
+        <button id="dRemoveBtn" class="btn btn-ghost hidden" title="Hapus emiten kustom">🗑</button>
+        <button id="dCloseBtn" class="btn btn-ghost" title="Tutup panel">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-price-bar">
+        <div>
+          <div id="dPrice" class="d-price mono">—</div>
+          <div id="dDelta" class="d-delta mono">—</div>
+        </div>
+        <div class="tf-group" id="detailTfGroup">
+          <button class="tf-btn" data-range="5d" data-interval="15m">5D</button>
+          <button class="tf-btn active" data-range="1mo" data-interval="1d">1M</button>
+          <button class="tf-btn" data-range="3mo" data-interval="1d">3M</button>
+          <button class="tf-btn" data-range="6mo" data-interval="1d">6M</button>
+          <button class="tf-btn" data-range="1y" data-interval="1d">1Y</button>
+        </div>
+      </div>
+
+      <div class="chart-box detail-chart-box">
+        <canvas id="detailChart"></canvas>
+        <div id="detailTooltip" class="chart-tooltip hidden"></div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-l">Day Range</span><span id="dDayRange" class="kpi-v mono">—</span></div>
+        <div class="kpi"><span class="kpi-l">52W Range</span><span id="d52Range" class="kpi-v mono">—</span></div>
+        <div class="kpi"><span class="kpi-l">Volume</span><span id="dVolume" class="kpi-v mono">—</span></div>
+        <div class="kpi"><span class="kpi-l">SMA 20 (1D)</span><span id="dSma20" class="kpi-v mono">—</span></div>
+        <div class="kpi"><span class="kpi-l">RSI (14)</span><span id="dRsi" class="kpi-v mono">—</span></div>
+        <div class="kpi"><span class="kpi-l">Skor Harian</span><span id="dScore" class="kpi-v mono">—</span></div>
+      </div>
+
+      <div class="analysis-card">
+        <div class="analysis-head">
+          <h3>Arahan, Level &amp; Breakdown Skor</h3>
+          <span id="dHorizon" class="horizon-tag">—</span>
+        </div>
+
+        <div class="levels-grid">
+          <div class="lvl-pill"><span>Support Kuat</span><strong id="dSupport" class="mono">—</strong></div>
+          <div class="lvl-pill"><span>Area Entry</span><strong id="dEntry" class="mono">—</strong></div>
+          <div class="lvl-pill"><span>Target / Resist</span><strong id="dResistance" class="mono">—</strong></div>
+          <div class="lvl-pill"><span>Batas Risiko</span><strong id="dStop" class="mono">—</strong></div>
+        </div>
+
+        <div id="dFactorChips" class="factor-chips"></div>
+
+        <div class="analysis-blocks">
+          <div class="ablock">
+            <h4>Pembacaan Teknikal (Locked 1D)</h4>
+            <p id="dTechSummary">—</p>
+          </div>
+          <div class="ablock">
+            <h4>Profil &amp; Peran di IHSG</h4>
+            <p id="dProfile">—</p>
+          </div>
+          <div class="ablock-cols">
+            <div class="ablock">
+              <h4 class="pos">Katalis (+)</h4>
+              <ul id="dCatalysts" class="compact-list"></ul>
+            </div>
+            <div class="ablock">
+              <h4 class="neg">Risiko (-)</h4>
+              <ul id="dRisks" class="compact-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE Q&A + RISK/REWARD SIMULATOR -->
+      <div class="qa-card">
+        <div class="analysis-head">
+          <h3>Tanya Analisis &amp; Simulasi R:R</h3>
+          <span class="eyebrow">INTERAKTIF</span>
+        </div>
+
+        <div class="sim-row">
+          <label for="simEntryInput" class="sim-label">Simulasi Entry (Rp)</label>
+          <input id="simEntryInput" type="number" class="sim-input mono" min="1" step="5" />
+          <div id="simResult" class="sim-result mono">—</div>
+        </div>
+
+        <div class="qa-chips" id="qaChips"></div>
+
+        <form id="qaForm" class="qa-form">
+          <input
+            id="qaInput"
+            type="text"
+            class="qa-input"
+            placeholder="Tanya: Kenapa sinyal ini? Bandingkan BBRI? Entry 5800?"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-neon">Tanya</button>
+        </form>
+
+        <div id="qaAnswerBox" class="qa-answer hidden"></div>
+      </div>
+
+      <p class="disclaimer">
+        Catatan: Sinyal &amp; simulasi dihitung otomatis dari data candle harian API publik sebagai referensi analisis, bukan ajakan jual/beli mutlak.
+      </p>
+    </div>
+  </aside>
+
+  <!-- API MODAL -->
+  <div id="apiModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="apiModalTitle">Sumber Data &amp; Automasi API</h3>
+        <button id="apiModalClose" class="btn btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Menggunakan <strong>endpoint API publik gratis</strong> tanpa API key:</p>
+        <ul class="compact-list">
+          <li><strong>Yahoo Finance Spark Batch</strong> (<code>/v8/finance/spark</code>) — sinkronisasi cepat seluruh emiten dalam 1 request.</li>
+          <li><strong>Yahoo Finance Chart API</strong> (<code>/v8/finance/chart</code>) — data OHLCV penuh, 52W High/Low, &amp; indikator harian.</li>
+          <li><strong>Yahoo Finance Search API</strong> (<code>/v1/finance/search</code>) — pencarian seluruh saham BEI (<code>.JK</code>).</li>
+          <li><strong>Automasi Proxy</strong> ([server.ps1]) — cache memori terkelola + polling otomatis hanya aktif saat jam bursa BEI buka.</li>
+        </ul>
+        <div id="apiDiagBox" class="diag-box mono"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/stocks.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/qa.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
