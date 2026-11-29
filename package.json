@@ -1,0 +1,12 @@
+{
+  "name": "traker-ihsg",
+  "version": "1.0.0",
+  "description": "IHSG Pulse — Minimalist Stock Tracker BEI",
+  "type": "module",
+  "scripts": {
+    "dev": "powershell -File server.ps1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
